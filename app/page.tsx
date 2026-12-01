@@ -6,11 +6,6 @@ import { snapshotSchema, type Snapshot } from "@/lib/league-publish";
 type Match = Snapshot["matches"][number];
 type Group = Snapshot["groups"][number];
 type Standing = Group["standings"][number];
-const defaultRules = {
-  engagements_per_match: 5,
-  points: { win: 2, draw: 1, loss: 0 }, qualify_per_group: 2,
-  scenarios: ["abeam x2", "chase x2", "head-on"],
-};
 
 function number(value: number) {
   return new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 1 }).format(value);
@@ -111,7 +106,6 @@ export default function Home() {
     return () => { disposed = true; clearTimeout(timer); controller?.abort(); };
   }, []);
 
-  const rules = data?.rules ?? defaultRules;
   const currentMatch = data?.matches.find((match) => match.id === data.current_match);
   const stale = data?.status === "running" && clock - new Date(data.updated_at).getTime() > 180_000;
   const finished = data?.status === "completed" || data?.status === "qualification_tie";
@@ -124,11 +118,6 @@ export default function Home() {
   const shownGroups = data?.groups.map((group) => ({ group, rows: group.standings.filter((row) => nicknameMatches(row.name, query)) }))
     .filter(({ rows }) => !query.trim() || rows.length) ?? [];
   const matchesFiltered = Boolean(matchQuery.trim() || selectedGroup || selectedStatus);
-  const totalQualifiers = data?.groups.reduce((sum, group) => sum + Math.min(group.qualification.per_group, group.standings.length), 0) ?? 8;
-  const scenarioSummary = rules.scenarios.map((scenario) => {
-    const translated = scenarioLabel(scenario);
-    return /\d$/.test(translated) ? translated : `${translated} 1`;
-  }).join(", ");
 
   return <div className="site-shell">
     <header className="topbar">
@@ -136,7 +125,6 @@ export default function Home() {
       <nav aria-label="주요 메뉴">
         <a href="#standings" onClick={(event) => scrollToSection(event, "standings")}>순위표</a>
         <a href="#matches" onClick={(event) => scrollToSection(event, "matches")}>대진 현황</a>
-        <a href="#evaluation" onClick={(event) => scrollToSection(event, "evaluation")}>평가 방식</a>
         <a href="https://inmo-jang.github.io/aircombat-rl/rules.html" target="_blank" rel="noopener noreferrer">교전규칙<span className="sr-only"> (새 탭)</span></a>
       </nav>
     </header>
@@ -147,7 +135,7 @@ export default function Home() {
         </div>
         <span className="status-updated">{data ? <>결과 갱신 {seoulTime(data.updated_at)} <span className="time-zone">KST</span></> : "30초마다 자동 갱신"}</span>
       </div>
-      {data && <p className="format-tag">{data.groups.length}개 조 풀리그 · 대진당 {rules.engagements_per_match}판 · 조별 상위 {rules.qualify_per_group}명 본선</p>}
+      {data && <p className="format-tag">{data.groups.length}개 조 풀리그 · 대진당 {data.rules.engagements_per_match}판 · 조별 상위 {data.rules.qualify_per_group}명 본선</p>}
       {connectionError && <div className="notice warning-notice" role="alert"><strong>서버에 다시 연결하고 있습니다.</strong><span>{data ? "마지막으로 받은 결과를 표시합니다." : "잠시 후 자동으로 다시 시도합니다."}</span></div>}
       {!connectionError && stale && <div className="notice warning-notice"><strong>새 결과를 기다리고 있습니다.</strong><span>3분 이상 결과가 갱신되지 않았습니다.</span></div>}
       {tiedGroups.length > 0 && <div className="notice warning-notice"><strong>{tiedGroups.map((group) => groupLabel(group.name)).join(", ")} 진출선 공동순위</strong><span>추가 경기로 본선 진출자를 결정합니다.</span></div>}
@@ -180,16 +168,6 @@ export default function Home() {
         {matches.length ? <div className="match-grid">{matches.map((match) => <MatchCard key={match.id} match={match} totalMatches={data!.progress.total_matches} />)}</div> : <div className="matches-empty"><h3>{matchesFiltered ? "조건에 맞는 대진이 없습니다" : "아직 편성된 대진이 없습니다"}</h3>{matchesFiltered && <button type="button" className="reset-filters" onClick={() => { setMatchQuery(""); setSelectedGroup(""); setSelectedStatus(""); }}>전체 대진 보기</button>}</div>}
       </section>
 
-      <section className="evaluation-panel panel" id="evaluation" tabIndex={-1} aria-labelledby="evaluation-title">
-        <h2 id="evaluation-title">평가 방식</h2>
-        <ul>
-          <li>한 대진은 {rules.engagements_per_match}판({scenarioSummary})을 모두 진행하고 이긴 판이 많은 쪽이 승리합니다. 판 승수가 같으면 대진 무승부입니다.</li>
-          <li>대진 승 {rules.points.win}점, 무 {rules.points.draw}점, 패 {rules.points.loss}점</li>
-          <li>조 안 승점 동률은 판 승수 차이(이긴 판 − 진 판)로 순위를 정하며, 둘 다 같으면 공동순위입니다.</li>
-          <li>조별 상위 {rules.qualify_per_group}명 본선{totalQualifiers === 8 ? "(8강)" : ""} 진출, 진출선 공동순위는 추가 경기로 결정합니다.</li>
-          <li>일방적으로 도망가는 판은 대진마다 한 번만 봐줍니다.</li>
-        </ul>
-      </section>
     </main>
     <footer><p>30초마다 자동 갱신 · KST{lastChecked ? ` · 최근 확인 ${seoulTime(lastChecked)}` : ""}</p></footer>
   </div>;
