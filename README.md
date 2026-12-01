@@ -10,7 +10,7 @@
                                   학생 브라우저: 30초마다 조회
 ```
 
-이 저장소는 웹 화면과 점수 API의 소스입니다. React/Vinext로 화면을 만들고 Cloudflare Workers와 D1에서 서비스합니다. Python 경기 실행기는 `aircombat-rl/templates/project_wvr/league.py`에 있습니다.
+이 저장소는 웹 화면과 점수 API의 소스입니다. React/Vinext로 화면을 만들고 Cloudflare Workers와 D1에서 서비스합니다. Python 경기 실행기는 `aircombat-rl/solutions/aircombat_league/league.py`에 있습니다. 참가자 CSV·제출 정책·결과·업로드 설정의 기본 위치는 `aircombat-rl/templates/project_wvr`입니다.
 
 현재 운영 사이트는 개인 Cloudflare 계정의 Workers와 D1에 배포되어 있습니다. GitHub Pages 설정은 사용하지 않습니다. 다른 계정에 새로 배포할 때는 아래 최초 배포 절차를 따르고, 새 주소를 검증한 뒤 경기 실행기의 연결 설정을 변경하세요.
 
@@ -24,7 +24,7 @@ npm run db:local
 npm run dev
 ```
 
-로컬 주소는 `http://127.0.0.1:5173`입니다. 처음에는 참가자 등록 대기 화면이 나타납니다. 조회는 인증 없이 가능하고, 업로드 테스트에는 프로젝트 루트의 `.dev.vars`에 `LEAGUE_PUBLISH_TOKEN`을 설정합니다. 이 파일은 Git에서 제외됩니다. 토큰은 최소 32자여야 합니다.
+로컬 주소는 `http://127.0.0.1:5173`입니다. 처음에는 경기 결과 대기 화면이 나타납니다. 조회는 인증 없이 가능하고, 업로드 테스트에는 프로젝트 루트의 `.dev.vars`에 `LEAGUE_PUBLISH_TOKEN`을 설정합니다. 이 파일은 Git에서 제외됩니다. 토큰은 최소 32자여야 합니다.
 
 ```bash
 npm run check
@@ -86,17 +86,20 @@ Cloudflare의 GitHub 연동 빌드를 별도로 사용한다면 이 저장소의
 
 | 파일 | 역할 |
 |---|---|
-| `app/page.tsx` | 순위표, 대진, 검색, 30초 자동 갱신 |
+| `app/page.tsx` | 조별 순위표, LIVE 대진, 판별 결과, 검색·조·상태 필터, 30초 자동 갱신 |
 | `app/globals.css` | 반응형 화면 스타일 |
 | `app/api/leaderboard/route.ts` | 공개 조회 및 인증된 결과 업로드 |
 | `lib/league-publish.ts` | 공개 데이터 검증, 업로드 인증, 요청 크기 제한 |
+| `lib/leaderboard-upload.ts` | 인증·검증·revision 확인을 거치는 PUT 처리 |
 | `db/schema.ts`, `drizzle/` | DB 스키마 및 migration |
 | `wrangler.jsonc` | Worker 이름, DB 연결, 배포 설정 |
 | `.github/workflows/` | 검사와 배포 workflow |
 
 API는 전체 점수표 snapshot을 받아 저장합니다. `GET /api/leaderboard`는 최신 대회의 snapshot 또는 `null`을 반환합니다. `PUT /api/leaderboard`는 `Authorization: Bearer <token>`과 JSON 본문이 필요하며, 오래된 revision은 최신 점수를 덮어쓰지 못합니다. 학생 정책 파일과 가중치는 이 저장소나 웹 서버에 업로드하지 않습니다.
 
-현재 경기 실행기의 기본 대회는 스위스식 7라운드, 대진당 5 seed × 시작 조건 2가지 = 10교전입니다. 선발선 동점은 추가 경기 필요로 표시되며, 본선 진행은 경기 운영 단계에서 별도로 처리합니다.
+업로드는 **schema_version 2**, `format: "groups"`만 받습니다. 예전 v1 업로드는 400으로 거부하고, DB에 남아 있는 v1 결과는 화면에서 **새 리그 대기**로 표시합니다. 요청 본문은 최대 512KB, 대진은 최대 1000개이며 스키마에 없는 필드는 저장하지 않습니다. `tests/fixtures/groups-v2.json`에 공개용 시험 예시가 있습니다. 시험 데이터는 로컬 DB에서만 사용하고 배포 전에 삭제하세요.
+
+리그는 조 안에서 풀리그를 하며 조를 번갈아 대진을 진행합니다. 기본 규칙은 대진당 최대 5판(나란히 2, 추격 2, 정면 1), 3선승입니다. 5판 뒤에도 3승이 없으면 판 승수가 많은 쪽이 승리하고 같으면 무승부입니다. 대진 승점은 승 2점·무 1점·패 0점이며, 조 순위는 승점 다음 판 승수 차이로 정합니다. 두 값이 같으면 공동순위이고 진출선 공동순위는 추가 경기로 결정합니다. 기본 본선 진출자는 조별 2명이며 화면의 판수·승점·진출 인원은 스냅샷의 `rules`를 따릅니다.
 
 ## 참고
 

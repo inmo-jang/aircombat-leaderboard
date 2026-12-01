@@ -3,7 +3,8 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "KAU-RL-AIRCOMBAT",
-  description: "KAU-RL-AIRCOMBAT 순위표와 대진 현황",
+  description: "KAU-RL-AIRCOMBAT 조별 순위표와 대진 현황",
+  icons: { icon: "/favicon.svg" },
   robots: { index: false, follow: false },
 };
 

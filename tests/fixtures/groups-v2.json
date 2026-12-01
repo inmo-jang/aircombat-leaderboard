@@ -1,0 +1,161 @@
+{
+  "schema_version": 2,
+  "league_id": "0123456789abcdef0123456789abcdef",
+  "title": "Aircombat RL League",
+  "status": "completed",
+  "format": "groups",
+  "updated_at": "2026-12-01T13:44:08+00:00",
+  "created_at": "2026-12-01T13:43:18+00:00",
+  "revision": 9,
+  "rules": {
+    "engagements_per_match": 5,
+    "wins_needed": 3,
+    "points": {
+      "win": 2,
+      "draw": 1,
+      "loss": 0
+    },
+    "qualify_per_group": 1,
+    "scenarios": [
+      "abeam x2",
+      "chase x2",
+      "head-on"
+    ]
+  },
+  "players": [
+    {
+      "id": "p001",
+      "name": "Falcon",
+      "group": "A"
+    },
+    {
+      "id": "p002",
+      "name": "Orca",
+      "group": "A"
+    }
+  ],
+  "progress": {
+    "completed_matches": 1,
+    "total_matches": 1,
+    "completed_engagements": 5
+  },
+  "current_match": null,
+  "groups": [
+    {
+      "name": "A",
+      "standings": [
+        {
+          "id": "p001",
+          "name": "Falcon",
+          "group": "A",
+          "rank": 1,
+          "played": 1,
+          "wins": 1,
+          "draws": 0,
+          "losses": 0,
+          "points": 2,
+          "game_wins": 3,
+          "game_draws": 0,
+          "game_losses": 2,
+          "game_diff": 1,
+          "tied": false
+        },
+        {
+          "id": "p002",
+          "name": "Orca",
+          "group": "A",
+          "rank": 2,
+          "played": 1,
+          "wins": 0,
+          "draws": 0,
+          "losses": 1,
+          "points": 0,
+          "game_wins": 2,
+          "game_draws": 0,
+          "game_losses": 3,
+          "game_diff": -1,
+          "tied": false
+        }
+      ],
+      "qualification": {
+        "per_group": 1,
+        "qualified": [
+          "p001"
+        ],
+        "cutoff_tied": [],
+        "provisional_top_ids": [
+          "p001"
+        ],
+        "remaining_slots": 0,
+        "provisional": false
+      }
+    }
+  ],
+  "matches": [
+    {
+      "id": "A-r01-m1",
+      "order": 1,
+      "group": "A",
+      "round": 1,
+      "status": "complete",
+      "red": "p001",
+      "blue": "p002",
+      "red_wins": 3,
+      "blue_wins": 2,
+      "draws": 0,
+      "played": 5,
+      "total": 5,
+      "winner": "red",
+      "red_name": "Falcon",
+      "blue_name": "Orca",
+      "engagements": [
+        {
+          "k": 1,
+          "scenario": "abeam",
+          "result": "blue",
+          "fled": "blue",
+          "fled_loss": [],
+          "decided_on": "health"
+        },
+        {
+          "k": 2,
+          "scenario": "abeam swapped",
+          "result": "red",
+          "fled": "blue",
+          "fled_loss": [
+            "blue"
+          ],
+          "decided_on": "flee"
+        },
+        {
+          "k": 3,
+          "scenario": "chase",
+          "result": "red",
+          "fled": "blue",
+          "fled_loss": [
+            "blue"
+          ],
+          "decided_on": "flee"
+        },
+        {
+          "k": 4,
+          "scenario": "chase swapped",
+          "result": "blue",
+          "fled": null,
+          "fled_loss": [],
+          "decided_on": null
+        },
+        {
+          "k": 5,
+          "scenario": "head-on",
+          "result": "red",
+          "fled": "blue",
+          "fled_loss": [
+            "blue"
+          ],
+          "decided_on": "flee"
+        }
+      ]
+    }
+  ]
+}
