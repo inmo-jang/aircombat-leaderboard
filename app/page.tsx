@@ -57,7 +57,7 @@ export default function Home() {
         if (next !== null && (next.schema_version !== 1 || !Array.isArray(next.standings) || !Array.isArray(next.matches) || !next.progress || !next.qualification)) throw new Error("Invalid leaderboard response");
         if (!disposed) { setData(next); setLoaded(true); setConnectionError(false); setLastChecked(new Date().toISOString()); }
       } catch { if (!disposed) { setConnectionError(true); setLoaded(true); } }
-      finally { clearTimeout(requestTimeout); if (!disposed) { setClock(Date.now()); timer = setTimeout(refresh, 5_000); } }
+      finally { clearTimeout(requestTimeout); if (!disposed) { setClock(Date.now()); timer = setTimeout(refresh, 30_000); } }
     }
     void refresh();
     return () => { disposed = true; clearTimeout(timer); controller?.abort(); };
@@ -106,7 +106,7 @@ export default function Home() {
       <section className="matches-section" id="matches" aria-labelledby="matches-title"><div className="section-heading"><div><div className="section-kicker">MATCH CENTER</div><h2 id="matches-title">대진 현황<span className="match-count">{matches.length}</span></h2></div><div className="select-wrap"><label htmlFor="round-select" className="sr-only">대진 라운드 선택</label><select id="round-select" value={selectedRound} onChange={(event) => setSelectedRound(event.target.value)}><option value="current">현재 라운드</option><option value="all">전체 라운드</option>{roundOptions.map((round) => <option key={round} value={String(round)}>{round}라운드</option>)}</select><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></div></div>{matches.length ? <div className="match-grid">{matches.map((match) => <MatchCard key={match.id} match={match} />)}</div> : <div className="matches-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M4 4h6v6H4zM14 14h6v6h-6zM14 4h6v6h-6zM7 14v3h4M17 10v4" /></svg><div><h3>아직 편성된 대진이 없습니다</h3><p>라운드가 시작되면 상대와 교전 진행 상황을 확인할 수 있습니다.</p></div></div>}</section>
 
       <section className="rules-panel" id="rules" aria-labelledby="rules-title"><div><div className="section-kicker">HOW IT WORKS</div><h2 id="rules-title">같은 조건에서, 끝까지 공정하게.</h2><p>각 seed에서 두 정책의 시작 조건을 교환해 경기합니다.</p></div><div className="rule-items"><div><strong>{seedCount * 2}교전으로 한 대진</strong><span>{seedCount}개 seed × 시작 조건 2가지. 교전 승 1점·무 0.5점·패 0점을 합산해 대진 승자를 정합니다.</span></div><div><strong>대진 승점으로 순위 결정</strong><span>대진 승 1점·무 0.5점·패 0점. 동점은 Buchholz, 교전 점수 순으로 비교합니다.</span></div><div><strong>상위 {topN}명 본선 진출</strong><span>선발선에 대진 승점 동점자가 있으면 추가 경기로 결정합니다. 잠정 순위는 진출 확정이 아닙니다.</span></div></div></section>
-    </main><footer><span>AIRCOMBAT <b>RL LEAGUE</b></span><p>5초마다 자동 확인 · 시간 기준 KST{lastChecked ? ` · 최근 연결 ${seoulTime(lastChecked)}` : ""}</p></footer>
+    </main><footer><span>AIRCOMBAT <b>RL LEAGUE</b></span><p>30초마다 자동 확인 · 시간 기준 KST{lastChecked ? ` · 최근 연결 ${seoulTime(lastChecked)}` : ""}</p></footer>
   </div>;
 }
 

@@ -2,15 +2,17 @@
 
 강화학습 공중전 기말 프로젝트용 실시간 리더보드입니다. 학생은 로그인 없이 순위와 대진 진행 상황을 확인하고, 경기 실행기는 교전 결과를 자동으로 전송합니다.
 
+운영 주소: https://aircombat-leaderboard.inmo-jang.workers.dev
+
 ```text
 경기 실행 PC (Python) ── HTTPS PUT ──▶ Cloudflare Workers API ──▶ D1
                                          ▲
-                                  학생 브라우저: 5초마다 조회
+                                  학생 브라우저: 30초마다 조회
 ```
 
 이 저장소는 웹 화면과 점수 API의 소스입니다. React/Vinext로 화면을 만들고 Cloudflare Workers와 D1에서 서비스합니다. Python 경기 실행기는 `aircombat-rl/templates/project_wvr/league.py`에 있습니다.
 
-GitHub에 소스를 올린 뒤 아래 최초 배포를 완료해야 새 호스팅 주소가 생깁니다. GitHub Pages 설정은 사용하지 않습니다. 새 배포를 확인하기 전까지 기존 리더보드 주소와 경기 실행기의 연결 설정을 유지하세요.
+현재 운영 사이트는 개인 Cloudflare 계정의 Workers와 D1에 배포되어 있습니다. GitHub Pages 설정은 사용하지 않습니다. 다른 계정에 새로 배포할 때는 아래 최초 배포 절차를 따르고, 새 주소를 검증한 뒤 경기 실행기의 연결 설정을 변경하세요.
 
 ## 로컬 실행
 
@@ -32,10 +34,10 @@ npm run build
 
 ## 내 Cloudflare 계정에 처음 배포하기
 
-먼저 Cloudflare 계정에 로그인하고 D1 데이터베이스를 생성합니다.
+먼저 Cloudflare 계정의 이메일 인증을 완료하고 로그인합니다. 현재 운영 계정에는 DB가 이미 생성되어 있으므로 아래 생성 단계는 새 계정에 배포할 때만 실행합니다.
 
 ```bash
-npx wrangler login
+npx wrangler login --scopes account:read user:read workers:write workers_scripts:write d1:write
 npx wrangler d1 create aircombat-leaderboard
 ```
 
@@ -82,7 +84,7 @@ Cloudflare의 GitHub 연동 빌드를 별도로 사용한다면 이 저장소의
 
 | 파일 | 역할 |
 |---|---|
-| `app/page.tsx` | 순위표, 대진, 검색, 5초 자동 갱신 |
+| `app/page.tsx` | 순위표, 대진, 검색, 30초 자동 갱신 |
 | `app/globals.css` | 반응형 화면 스타일 |
 | `app/api/leaderboard/route.ts` | 공개 조회 및 인증된 결과 업로드 |
 | `lib/league-publish.ts` | 공개 데이터 검증, 업로드 인증, 요청 크기 제한 |
