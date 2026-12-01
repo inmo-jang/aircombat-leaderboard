@@ -47,7 +47,7 @@ export const snapshotSchema = z.object({
   created_at: stamp,
   revision: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
   rules: z.object({
-    engagements_per_match: positiveCount, wins_needed: positiveCount,
+    engagements_per_match: positiveCount,
     points: z.object({ win: score, draw: score, loss: score }),
     qualify_per_group: positiveCount,
     scenarios: z.array(z.string().min(1).max(160)).max(256),
@@ -101,8 +101,11 @@ export function consistentSnapshot(data: Snapshot): boolean {
   return data.matches.every(match => {
     const red = players.get(match.red);
     const blue = players.get(match.blue);
+    const finalWinner = match.red_wins > match.blue_wins ? "red" : match.blue_wins > match.red_wins ? "blue" : "draw";
     return match.red !== match.blue && red !== undefined && blue !== undefined &&
       red.group === blue.group && red.group === match.group &&
+      match.total === data.rules.engagements_per_match &&
+      (match.status !== "complete" || (match.played === match.total && match.winner === finalWinner)) &&
       match.played <= match.total && match.red_wins + match.blue_wins + match.draws === match.played &&
       match.engagements.length === match.played &&
       match.engagements.every((engagement, index) => engagement.k === index + 1);

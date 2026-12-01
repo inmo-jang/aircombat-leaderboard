@@ -9,7 +9,6 @@
   "revision": 9,
   "rules": {
     "engagements_per_match": 5,
-    "wins_needed": 3,
     "points": {
       "win": 2,
       "draw": 1,

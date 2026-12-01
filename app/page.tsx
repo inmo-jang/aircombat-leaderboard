@@ -7,7 +7,7 @@ type Match = Snapshot["matches"][number];
 type Group = Snapshot["groups"][number];
 type Standing = Group["standings"][number];
 const defaultRules = {
-  engagements_per_match: 5, wins_needed: 3,
+  engagements_per_match: 5,
   points: { win: 2, draw: 1, loss: 0 }, qualify_per_group: 2,
   scenarios: ["abeam x2", "chase x2", "head-on"],
 };
@@ -147,7 +147,7 @@ export default function Home() {
         </div>
         <span className="status-updated">{data ? <>결과 갱신 {seoulTime(data.updated_at)} <span className="time-zone">KST</span></> : "30초마다 자동 갱신"}</span>
       </div>
-      {data && <p className="format-tag">{data.groups.length}개 조 풀리그 · 대진당 최대 {rules.engagements_per_match}판({rules.wins_needed}선승) · 조별 상위 {rules.qualify_per_group}명 본선</p>}
+      {data && <p className="format-tag">{data.groups.length}개 조 풀리그 · 대진당 {rules.engagements_per_match}판 · 조별 상위 {rules.qualify_per_group}명 본선</p>}
       {connectionError && <div className="notice warning-notice" role="alert"><strong>서버에 다시 연결하고 있습니다.</strong><span>{data ? "마지막으로 받은 결과를 표시합니다." : "잠시 후 자동으로 다시 시도합니다."}</span></div>}
       {!connectionError && stale && <div className="notice warning-notice"><strong>새 결과를 기다리고 있습니다.</strong><span>3분 이상 결과가 갱신되지 않았습니다.</span></div>}
       {tiedGroups.length > 0 && <div className="notice warning-notice"><strong>{tiedGroups.map((group) => groupLabel(group.name)).join(", ")} 진출선 공동순위</strong><span>추가 경기로 본선 진출자를 결정합니다.</span></div>}
@@ -183,7 +183,7 @@ export default function Home() {
       <section className="evaluation-panel panel" id="evaluation" tabIndex={-1} aria-labelledby="evaluation-title">
         <h2 id="evaluation-title">평가 방식</h2>
         <ul>
-          <li>한 대진은 최대 {rules.engagements_per_match}판({scenarioSummary}), {rules.wins_needed}판을 먼저 이기면 끝납니다. 끝까지 {rules.wins_needed}승이 없으면 판 승수가 많은 쪽이 승리하고, 같으면 대진 무승부입니다.</li>
+          <li>한 대진은 {rules.engagements_per_match}판({scenarioSummary})을 모두 진행하고 이긴 판이 많은 쪽이 승리합니다. 판 승수가 같으면 대진 무승부입니다.</li>
           <li>대진 승 {rules.points.win}점, 무 {rules.points.draw}점, 패 {rules.points.loss}점</li>
           <li>조 안 승점 동률은 판 승수 차이(이긴 판 − 진 판)로 순위를 정하며, 둘 다 같으면 공동순위입니다.</li>
           <li>조별 상위 {rules.qualify_per_group}명 본선{totalQualifiers === 8 ? "(8강)" : ""} 진출, 진출선 공동순위는 추가 경기로 결정합니다.</li>
@@ -224,7 +224,7 @@ function GroupStandings({ group, rows, finished }: { group: Group; rows: Standin
 function Engagements({ match }: { match: Match }) {
   return <ol className="engagements" aria-label="판별 결과">{Array.from({ length: match.total }, (_, index) => {
     const game = match.engagements[index];
-    const result = !game ? match.status === "complete" ? "미실시" : "아직 경기 전" : game.result === "red" ? `${match.red_name} 승` : game.result === "blue" ? `${match.blue_name} 승` : "무승부";
+    const result = !game ? "아직 경기 전" : game.result === "red" ? `${match.red_name} 승` : game.result === "blue" ? `${match.blue_name} 승` : "무승부";
     const fled = game?.fled_loss.length ? `${game.fled_loss.map((side) => side === "red" ? match.red_name : match.blue_name).join(", ")} 도망 패` : "";
     const description = `${index + 1}판${game ? ` · ${scenarioLabel(game.scenario)}` : ""} · ${result}${fled ? ` · ${fled}` : ""}`;
     return <li key={index} className={`engagement ${game?.result ?? "unplayed"}`} title={description} aria-label={description}>
@@ -246,7 +246,7 @@ function MatchCard({ match, totalMatches, featured = false }: { match: Match; to
       <span className={`match-name blue-name ${complete && match.winner === "blue" ? "winner" : ""}`} title={match.blue_name}><span className="side-mark blue" /><span className="match-nickname">{match.blue_name}</span>{complete && match.winner === "blue" && <small>승</small>}</span>
     </div>
     <Engagements match={match} />
-    <div className="match-card-bottom"><span>{match.played} / {match.total}판{complete && match.played < match.total ? " · 조기 종료" : ""}</span><span>{match.draws}무{complete && match.winner === "draw" ? " · 대진 무승부" : ""}</span></div>
+    <div className="match-card-bottom"><span>{match.played} / {match.total}판</span><span>{match.draws}무{complete && match.winner === "draw" ? " · 대진 무승부" : ""}</span></div>
     {match.status === "error" && <p className="match-error">운영자가 경기 결과를 확인하고 있습니다.</p>}
   </article>;
 }

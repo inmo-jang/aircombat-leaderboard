@@ -42,6 +42,7 @@ test("v2 accepts the supplied example and signed engagement difference", () => {
 test("PUT stores only whitelisted public fields at every nesting level", async () => {
   const payload = example();
   Object.assign(payload, { token: "private", paths: ["C:/private"], standings: [], qualification: {} });
+  Object.assign(payload.rules, { wins_needed: 3 });
   Object.assign(payload.players[0], { path: "C:/private/player" });
   Object.assign(payload.groups[0].standings[0], { fingerprint: "private", buchholz: 9 });
   Object.assign(payload.matches[0], { last_error: "private local traceback" });
@@ -115,6 +116,8 @@ const invalidCases: [string, (payload: Snapshot) => void][] = [
   ["duplicate match ids", data => { data.matches.push(structuredClone(data.matches[0])); }],
   ["unknown live match", data => { data.current_match = "missing"; }],
   ["completed matches exceed total", data => { data.progress.completed_matches = 2; }],
+  ["match length differs from the fixed league rules", data => { data.rules.engagements_per_match = 6; }],
+  ["completed winner disagrees with the final score", data => { data.matches[0].winner = "blue"; }],
 ];
 for (const [label, mutate] of invalidCases) {
   test(`PUT rejects inconsistent snapshots: ${label}`, async () => {
@@ -126,14 +129,53 @@ for (const [label, mutate] of invalidCases) {
   });
 }
 
-test("PUT accepts 3–0 early completion with only three of five engagements", async () => {
+test("PUT rejects 3–0 early completion before all five engagements", async () => {
   const payload = example();
   Object.assign(payload.matches[0], { red_wins: 3, blue_wins: 0, played: 3 });
   payload.matches[0].engagements = payload.matches[0].engagements.slice(0, 3).map(engagement => ({ ...engagement, result: "red" }));
   payload.progress.completed_engagements = 3;
   const db = database();
+  assert.equal((await putLeaderboard(request(payload), db.env)).status, 400);
+  assert.equal(db.writes.length, 0);
+});
+
+test("PUT accepts a running 3–0 score and waits for the remaining engagements", async () => {
+  const payload = example();
+  payload.status = "running";
+  payload.current_match = payload.matches[0].id;
+  Object.assign(payload.matches[0], { status: "running", winner: null, red_wins: 3, blue_wins: 0, played: 3 });
+  payload.matches[0].engagements = payload.matches[0].engagements.slice(0, 3).map(engagement => ({ ...engagement, result: "red" }));
+  Object.assign(payload.progress, { completed_matches: 0, completed_engagements: 3 });
+  const db = database();
   assert.equal((await putLeaderboard(request(payload), db.env)).status, 200);
-  assert.equal(JSON.parse(db.writes[0].bindings[4] as string).matches[0].total, 5);
+  const saved = JSON.parse(db.writes[0].bindings[4] as string);
+  assert.equal(saved.matches[0].played, 3);
+  assert.equal(saved.matches[0].total, 5);
+  assert.equal(saved.matches[0].winner, null);
+});
+
+test("PUT accepts full-length results by greater wins or equal wins for a draw", async () => {
+  for (const [red, blue, draws, winner] of [[2, 1, 2, "red"], [1, 2, 2, "blue"], [2, 2, 1, "draw"]] as const) {
+    const payload = example();
+    Object.assign(payload.matches[0], { red_wins: red, blue_wins: blue, draws, winner });
+    payload.matches[0].engagements.forEach((engagement, index) => {
+      engagement.result = index < red ? "red" : index < red + blue ? "blue" : "draw";
+    });
+    const db = database();
+    assert.equal((await putLeaderboard(request(payload), db.env)).status, 200);
+    assert.equal(JSON.parse(db.writes[0].bindings[4] as string).matches[0].winner, winner);
+  }
+});
+
+test("the required full length is read from rules rather than hard-coded", async () => {
+  const payload = example();
+  payload.rules.engagements_per_match = 7;
+  Object.assign(payload.matches[0], { played: 7, total: 7, draws: 2 });
+  payload.matches[0].engagements.push(...[6, 7].map(k => ({ k, scenario: "head-on", result: "draw" as const, fled: null, fled_loss: [], decided_on: null })));
+  payload.progress.completed_engagements = 7;
+  payload.groups[0].standings.forEach(row => { row.game_draws = 2; });
+  const db = database();
+  assert.equal((await putLeaderboard(request(payload), db.env)).status, 200);
 });
 
 test("PUT preserves authentication, JSON, body-size and database error responses", async () => {
