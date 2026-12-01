@@ -51,7 +51,7 @@ test("invalid configuration does not change the tracked config", () => {
 
 test("copied token whitespace is removed before Wrangler receives it", () => {
   const dir = fixture();
-  const token = "test-token-" + "a".repeat(30);
+  const token = "test-token_./~+" + "a".repeat(30) + "==";
   try {
     assert.equal(run(configure, ["--database-id", actualId], dir).status, 0);
     mkdirSync(join(dir, "node_modules/wrangler/bin"), {recursive:true});

@@ -7,7 +7,7 @@ if (modes.length > 1 || modes.some((arg) => !["--check", "--migrate-only"].inclu
 if (process.env.CLOUDFLARE_API_TOKEN !== undefined) {
   const original = process.env.CLOUDFLARE_API_TOKEN;
   const token = original.replace(/\s+/g, "");
-  if (!/^[A-Za-z0-9_-]+$/.test(token)) {
+  if (!/^[A-Za-z0-9._~+\/-]+=*$/.test(token)) {
     throw new Error("CLOUDFLARE_API_TOKEN must contain only the raw API token, without quotes, JSON, or a curl command. Update the GitHub Actions secret; its value is not printed.");
   }
   // Copy/paste can wrap a token across lines. Mask the normalized form as well
