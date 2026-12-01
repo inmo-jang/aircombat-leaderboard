@@ -48,3 +48,34 @@ test("invalid configuration does not change the tracked config", () => {
     assert.equal(readFileSync(join(dir,"wrangler.jsonc"),"utf8"),before);
   } finally {rmSync(dir,{recursive:true,force:true});}
 });
+
+test("copied token whitespace is removed before Wrangler receives it", () => {
+  const dir = fixture();
+  const token = "test-token-" + "a".repeat(30);
+  try {
+    assert.equal(run(configure, ["--database-id", actualId], dir).status, 0);
+    mkdirSync(join(dir, "node_modules/wrangler/bin"), {recursive:true});
+    writeFileSync(join(dir, "node_modules/wrangler/bin/wrangler.js"),
+      `if (process.env.CLOUDFLARE_API_TOKEN !== ${JSON.stringify(token)}) process.exit(9);`);
+    const result = spawnSync(process.execPath, [deploy, "--migrate-only"], {
+      cwd:dir, encoding:"utf8", timeout:5000,
+      env:{...process.env, GITHUB_ACTIONS:"false", CLOUDFLARE_API_TOKEN:`\r\n ${token.slice(0,20)}\n${token.slice(20)} \r\n`},
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(!(result.stdout + result.stderr).includes(token));
+  } finally { rmSync(dir, {recursive:true, force:true}); }
+});
+
+test("a pasted command is rejected without exposing its credential", () => {
+  const dir = fixture();
+  const token = "private-test-token-" + "b".repeat(24);
+  try {
+    const result = spawnSync(process.execPath, [deploy, "--migrate-only"], {
+      cwd:dir, encoding:"utf8", timeout:5000,
+      env:{...process.env, GITHUB_ACTIONS:"false", CLOUDFLARE_API_TOKEN:`curl https://example.invalid -H 'Authorization: Bearer ${token}'`},
+    });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /only the raw API token/);
+    assert.ok(!(result.stdout + result.stderr).includes(token));
+  } finally { rmSync(dir, {recursive:true, force:true}); }
+});
