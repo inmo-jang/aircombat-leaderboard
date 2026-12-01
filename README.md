@@ -74,6 +74,8 @@ npx wrangler secret put LEAGUE_PUBLISH_TOKEN --config wrangler.jsonc
 | Secret | `CLOUDFLARE_ACCOUNT_ID` | 대상 Cloudflare 계정 ID |
 | Variable | `CLOUDFLARE_DEPLOY_ENABLED` | `true` |
 
+`CLOUDFLARE_API_TOKEN`에는 생성 완료 화면의 토큰 값 옆 **Copy** 버튼으로 복사한 문자열만 저장합니다. 확인용 `curl` 명령, `Authorization: Bearer` 문구, 따옴표나 JSON을 함께 넣으면 배포 인증에 실패합니다.
+
 활성화 후 `main`에 push하면 검사와 빌드가 성공한 경우 배포합니다. Actions의 **Deploy to Cloudflare → Run workflow**로도 실행할 수 있습니다. 설정 전에는 배포 job을 건너뛰며 CI만 실행합니다. DB migration과 배포가 겹치지 않도록 배포 workflow는 한 번에 하나씩 실행됩니다.
 
 `LEAGUE_PUBLISH_TOKEN`은 Cloudflare의 runtime secret으로 유지합니다. GitHub 배포용 API token과 점수 업로드용 token은 서로 다른 용도입니다.
