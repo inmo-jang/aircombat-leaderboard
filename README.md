@@ -86,7 +86,7 @@ Cloudflare의 GitHub 연동 빌드를 별도로 사용한다면 이 저장소의
 
 | 파일 | 역할 |
 |---|---|
-| `app/page.tsx` | 조별 순위표, LIVE 대진, 판별 결과, 검색·조·상태 필터, 30초 자동 갱신 |
+| `app/page.tsx` | 조별 순위표, LIVE 대진, 판별 결과, 닉네임 검색·조/상태 복수 선택 체크박스(기본 전체), 30초 자동 갱신 |
 | `app/globals.css` | 반응형 화면 스타일 |
 | `app/api/leaderboard/route.ts` | 공개 조회 및 인증된 결과 업로드 |
 | `lib/league-publish.ts` | 공개 데이터 검증, 업로드 인증, 요청 크기 제한 |

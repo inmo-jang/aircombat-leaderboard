@@ -1,11 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { snapshotSchema, type Snapshot } from "@/lib/league-publish";
 
 type Match = Snapshot["matches"][number];
 type Group = Snapshot["groups"][number];
 type Standing = Group["standings"][number];
+const matchStatusOptions = [
+  { value: "running", label: "진행 중" },
+  { value: "pending", label: "남은 경기" },
+  { value: "complete", label: "종료" },
+  { value: "error", label: "확인 필요" },
+];
 
 function number(value: number) {
   return new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 1 }).format(value);
@@ -58,13 +64,30 @@ function Search({ label, value, onChange, placeholder = "닉네임 검색" }: {
     <input type="search" value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} />
   </label>;
 }
-function Select({ label, value, onChange, children }: {
-  label: string; value: string; onChange: (value: string) => void; children: ReactNode;
+function CheckboxFilter({ label, allLabel, options, selected, onChange }: {
+  label: string; allLabel: string; options: { value: string; label: string }[];
+  selected: string[] | null; onChange: (value: string[] | null) => void;
 }) {
-  return <label className="select-wrap"><span className="sr-only">{label}</span>
-    <select value={value} onChange={(event) => onChange(event.target.value)}>{children}</select>
-    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
-  </label>;
+  const allRef = useRef<HTMLInputElement>(null);
+  const allSelected = selected === null || (options.length > 0 && options.every((option) => selected.includes(option.value)));
+  const partlySelected = !allSelected && options.some((option) => selected?.includes(option.value));
+  useEffect(() => { if (allRef.current) allRef.current.indeterminate = partlySelected; }, [partlySelected]);
+
+  function toggle(value: string, checked: boolean) {
+    const next = options.filter((option) => option.value === value ? checked : selected === null || selected.includes(option.value))
+      .map((option) => option.value);
+    onChange(next.length === options.length ? null : next);
+  }
+
+  return <fieldset className="checkbox-filter">
+    <legend>{label}</legend>
+    <div className="filter-options">
+      <label className="filter-option filter-all"><input ref={allRef} type="checkbox" checked={allSelected} disabled={!options.length} onChange={(event) => onChange(event.target.checked ? null : [])} /><span>{allLabel}</span></label>
+      {options.map((option) => <label className="filter-option" key={option.value}>
+        <input type="checkbox" checked={selected === null || selected.includes(option.value)} onChange={(event) => toggle(option.value, event.target.checked)} /><span>{option.label}</span>
+      </label>)}
+    </div>
+  </fieldset>;
 }
 
 export default function Home() {
@@ -76,8 +99,8 @@ export default function Home() {
   const [clock, setClock] = useState(Date.now());
   const [query, setQuery] = useState("");
   const [matchQuery, setMatchQuery] = useState("");
-  const [selectedGroup, setSelectedGroup] = useState("");
-  const [selectedStatus, setSelectedStatus] = useState("");
+  const [selectedGroups, setSelectedGroups] = useState<string[] | null>(null);
+  const [selectedStatuses, setSelectedStatuses] = useState<string[] | null>(null);
 
   useEffect(() => {
     let disposed = false;
@@ -111,13 +134,13 @@ export default function Home() {
   const finished = data?.status === "completed" || data?.status === "qualification_tie";
   const tiedGroups = finished ? data?.groups.filter((group) => group.qualification.cutoff_tied.length) ?? [] : [];
   const matches = useMemo(() => data?.matches.filter((match) =>
-    (!selectedGroup || match.group === selectedGroup) &&
-    (!selectedStatus || match.status === selectedStatus) &&
+    (selectedGroups === null || selectedGroups.includes(match.group)) &&
+    (selectedStatuses === null || selectedStatuses.includes(match.status)) &&
     (nicknameMatches(match.red_name, matchQuery) || nicknameMatches(match.blue_name, matchQuery))
-  ) ?? [], [data, selectedGroup, selectedStatus, matchQuery]);
+  ) ?? [], [data, selectedGroups, selectedStatuses, matchQuery]);
   const shownGroups = data?.groups.map((group) => ({ group, rows: group.standings.filter((row) => nicknameMatches(row.name, query)) }))
     .filter(({ rows }) => !query.trim() || rows.length) ?? [];
-  const matchesFiltered = Boolean(matchQuery.trim() || selectedGroup || selectedStatus);
+  const matchesFiltered = Boolean(matchQuery.trim() || selectedGroups !== null || selectedStatuses !== null);
 
   return <div className="site-shell">
     <header className="topbar">
@@ -159,13 +182,13 @@ export default function Home() {
 
       <section className="matches-section" id="matches" tabIndex={-1} aria-labelledby="matches-title">
         <div className="section-heading"><h2 id="matches-title">대진 현황<span className="match-count" role="status" aria-live="polite">{matches.length}</span></h2>
-          <div className="match-filters">
-            <Search label="대진 닉네임 검색" value={matchQuery} onChange={setMatchQuery} placeholder="닉네임으로 내 대진 찾기" />
-            <Select label="대진 조 선택" value={selectedGroup} onChange={setSelectedGroup}><option value="">전체 조</option>{data?.groups.map((group) => <option key={group.name} value={group.name}>{groupLabel(group.name)}</option>)}</Select>
-            <Select label="대진 상태 선택" value={selectedStatus} onChange={setSelectedStatus}><option value="">전체 상태</option><option value="pending">대기</option><option value="running">진행 중</option><option value="complete">종료</option><option value="error">확인 필요</option></Select>
-          </div>
+          <Search label="대진 닉네임 검색" value={matchQuery} onChange={setMatchQuery} placeholder="닉네임으로 내 대진 찾기" />
         </div>
-        {matches.length ? <div className="match-grid">{matches.map((match) => <MatchCard key={match.id} match={match} totalMatches={data!.progress.total_matches} />)}</div> : <div className="matches-empty"><h3>{matchesFiltered ? "조건에 맞는 대진이 없습니다" : "아직 편성된 대진이 없습니다"}</h3>{matchesFiltered && <button type="button" className="reset-filters" onClick={() => { setMatchQuery(""); setSelectedGroup(""); setSelectedStatus(""); }}>전체 대진 보기</button>}</div>}
+        <div className="match-filters">
+          <CheckboxFilter label="조" allLabel="전체 조" options={data?.groups.map((group) => ({ value: group.name, label: groupLabel(group.name) })) ?? []} selected={selectedGroups} onChange={setSelectedGroups} />
+          <CheckboxFilter label="상태" allLabel="전체 상태" options={matchStatusOptions} selected={selectedStatuses} onChange={setSelectedStatuses} />
+        </div>
+        {matches.length ? <div className="match-grid">{matches.map((match) => <MatchCard key={match.id} match={match} totalMatches={data!.progress.total_matches} />)}</div> : <div className="matches-empty"><h3>{matchesFiltered ? "조건에 맞는 대진이 없습니다" : "아직 편성된 대진이 없습니다"}</h3>{matchesFiltered && <button type="button" className="reset-filters" onClick={() => { setMatchQuery(""); setSelectedGroups(null); setSelectedStatuses(null); }}>전체 대진 보기</button>}</div>}
       </section>
 
     </main>

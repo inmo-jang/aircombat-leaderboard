@@ -91,11 +91,19 @@ tbody .name-cell { color: #e4ecf6; font-weight: 500; }
 .empty-state p { color: #8c9fb6; font-size: .875rem; }
 .table-note { border-top: 1px solid var(--border); padding: 11px 24px; color: #92a7bf; font-size: .8125rem; }
 .matches-section { margin-top: 25px; min-width: 0; }
-.match-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; min-width: 0; max-width: 100%; }
+.match-filters { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px 28px; min-width: 0; max-width: 100%; margin-bottom: 20px; padding: 17px 20px; border: 1px solid var(--border); border-radius: 8px; background: #0f1825; }
+.checkbox-filter { margin: 0; padding: 0; border: 0; min-width: 0; }
+.checkbox-filter legend { margin-bottom: 10px; padding: 0; color: #9eafc2; font-size: .875rem; font-weight: 500; }
+.filter-options { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; min-width: 0; }
+.filter-option { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; min-height: 44px; padding: 9px 11px; border: 1px solid #2a3c51; border-radius: 5px; background: #101a29; color: #a8bbd0; font-size: .875rem; line-height: 1.5; cursor: pointer; }
+.filter-option>span { min-width: 0; overflow-wrap: anywhere; }
+.filter-option input { width: 16px; height: 16px; margin: 0; flex-shrink: 0; accent-color: var(--cyan); cursor: pointer; }
+.filter-option:hover { border-color: #4c677e; color: #dce8f4; }
+.filter-option:has(input:checked) { border-color: #376b68; background: #173239; color: #b7e9e3; }
+.filter-option:has(input:indeterminate) { border-color: #577b84; background: #182c38; color: #c4dce8; }
+.filter-option:has(input:focus-visible) { outline: 2px solid var(--cyan); outline-offset: 3px; }
+.filter-option.filter-all { font-weight: 600; }
 .match-count { display: inline-flex; justify-content: center; align-items: center; min-width: 25px; height: 24px; padding: 0 7px; border-radius: 5px; border: 1px solid #304159; background: #192537; color: #a2b7ce; font-size: .875rem; }
-.select-wrap { position: relative; display: inline-flex; min-width: 0; max-width: 100%; }
-.select-wrap select { appearance: none; border: 1px solid #2a3c51; background: #101a29; border-radius: 5px; color: #b7c7d8; font-size: .875rem; min-width: 125px; max-width: 100%; min-height: 44px; padding: 10px 38px 10px 13px; cursor: pointer; }
-.select-wrap svg { width: 16px; height: 16px; pointer-events: none; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: #8ea4bb; }
 .match-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: start; gap: 15px; }
 .match-card { min-width: 0; border: 1px solid #25374c; border-radius: 8px; padding: 18px 18px 15px; background: #101a29; }
 .match-card.active-match { border-color: #386461; background: linear-gradient(135deg,#13292f,#101a29 70%); }
@@ -162,9 +170,7 @@ footer { border-top: 1px solid var(--border); padding: 20px 0 24px; color: #8195
   .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .metric:nth-child(3) { border-left: 0; }
   .metric:nth-child(3),.metric:nth-child(4) { border-top: 1px solid var(--border); }
-  .matches-section>.section-heading { align-items: flex-start; flex-direction: column; gap: 15px; }
-  .match-filters { width: 100%; }
-  .match-filters .search { flex: 1; }
+  .match-filters { grid-template-columns: minmax(0,1fr); gap: 17px; }
   .featured-match { display: block; }
   .featured-match>.match-scoreline { margin: 15px 0 22px; }
   .featured-match .engagements { max-width: none; }
@@ -202,9 +208,9 @@ footer { border-top: 1px solid var(--border); padding: 20px 0 24px; color: #8195
   .empty-state { min-height: 160px; padding: 26px 18px; }
   .table-note { padding: 11px 17px; }
   .matches-section { margin-top: 20px; }
-  .match-filters { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
-  .match-filters .search { grid-column: 1 / -1; }
-  .select-wrap select { width: 100%; min-width: 0; }
+  .match-filters { padding: 15px 14px; margin-bottom: 16px; }
+  .filter-options { gap: 7px; }
+  .filter-option { padding-inline: 10px; }
   .match-grid { gap: 12px; }
   .match-card { padding: 17px 16px 14px; }
   .match-card-top { gap: 8px; margin-bottom: 15px; }
