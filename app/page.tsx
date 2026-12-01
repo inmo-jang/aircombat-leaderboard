@@ -121,7 +121,7 @@ export default function Home() {
 
   return <div className="site-shell">
     <header className="topbar">
-      <a className="brand" href="#standings" onClick={(event) => scrollToSection(event, "standings")}><span className="brand-icon"><FlightMark /></span><h1>KAU-RL-AIRCOMBAT</h1></a>
+      <a className="brand" href="#standings" onClick={(event) => scrollToSection(event, "standings")}><span className="brand-icon"><FlightMark /></span><h1>KAU-AI-PILOT 2026</h1></a>
       <nav aria-label="주요 메뉴">
         <a href="#standings" onClick={(event) => scrollToSection(event, "standings")}>순위표</a>
         <a href="#matches" onClick={(event) => scrollToSection(event, "matches")}>대진 현황</a>
