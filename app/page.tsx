@@ -6,6 +6,11 @@ import { snapshotSchema, type Snapshot } from "@/lib/league-publish";
 type Match = Snapshot["matches"][number];
 type Group = Snapshot["groups"][number];
 type Standing = Group["standings"][number];
+type KnockoutResult = NonNullable<Snapshot["knockout"]>["matches"][number];
+type Entrant = { id: string; name: string; seed: string };
+type Bout = { id: string; order: number; label: string; red: Entrant | null; blue: Entrant | null; hints: [string, string]; result?: KnockoutResult };
+type Tab = "knockout" | "groups";
+const CIRCLED = ["①", "②", "③", "④"];
 const matchStatusOptions = [
   { value: "running", label: "진행 중" },
   { value: "pending", label: "남은 경기" },
@@ -43,14 +48,56 @@ function statusLabel(status?: Snapshot["status"]) {
     default: return "경기 결과 대기";
   }
 }
-function scrollToSection(event: MouseEvent<HTMLAnchorElement>, id: string) {
+// Show a tab, then scroll to a section in it once it is rendered.
+function openSection(event: MouseEvent<HTMLAnchorElement>, id: string, show: () => void) {
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-  const section = document.getElementById(id);
-  if (!section) return;
   event.preventDefault();
+  show();
   window.history.replaceState(window.history.state, "", `#${id}`);
-  section.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
-  section.focus({ preventScroll: true });
+  requestAnimationFrame(() => {
+    const section = document.getElementById(id);
+    if (!section) return;
+    section.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
+    section.focus({ preventScroll: true });
+  });
+}
+
+/** The fixed bracket: group winners meet another group's runner-up; same-group pairs can only meet in the final. */
+function bracket(data: Snapshot): Bout[] {
+  const groups = new Map(data.groups.map((group) => [group.name, group]));
+  const names = new Map(data.players.map((player) => [player.id, player.name]));
+  const seeds = new Map<string, string>();
+  const results = new Map((data.knockout?.matches ?? []).map((match) => [match.id, match]));
+  const pick = (group: string, place: number): Entrant | null => {
+    const id = groups.get(group)?.qualification.qualified[place];
+    if (!id) return null;
+    seeds.set(id, `${groupLabel(group)} ${place + 1}위`);
+    return { id, name: names.get(id) ?? id, seed: seeds.get(id)! };
+  };
+  const entrant = (id: string | null | undefined, planned: Entrant | null) =>
+    id ? { id, name: names.get(id) ?? id, seed: seeds.get(id) ?? "" } : planned;
+  const make = (id: string, order: number, label: string, red: Entrant | null, blue: Entrant | null, hints: [string, string]): Bout => {
+    const result = results.get(id as KnockoutResult["id"]);
+    return { id, order, label, red: entrant(result?.red, red), blue: entrant(result?.blue, blue), hints, result };
+  };
+  const quarters = [["A", "B"], ["C", "D"], ["B", "A"], ["D", "C"]].map(([first, second], i) =>
+    make(`QF${i + 1}`, i + 1, `8강 ${CIRCLED[i]}`, pick(first, 0), pick(second, 1), [`${groupLabel(first)} 1위`, `${groupLabel(second)} 2위`]));
+  const semis = [0, 1].map((i) => make(`SF${i + 1}`, 5 + i, `4강 ${CIRCLED[i]}`, winnerOf(quarters[2 * i]), winnerOf(quarters[2 * i + 1]),
+    [`8강 ${CIRCLED[2 * i]} 승자`, `8강 ${CIRCLED[2 * i + 1]} 승자`]));
+  return [...quarters, ...semis,
+    make("THIRD", 7, "3·4위전", loserOf(semis[0]), loserOf(semis[1]), ["4강 ① 패자", "4강 ② 패자"]),
+    make("FINAL", 8, "결승", winnerOf(semis[0]), winnerOf(semis[1]), ["4강 ① 승자", "4강 ② 승자"])];
+}
+function winnerOf(bout: Bout) {
+  return bout.result?.status === "complete" && bout.result.winner ? bout[bout.result.winner] : null;
+}
+function loserOf(bout: Bout) {
+  return bout.result?.status === "complete" && bout.result.winner ? bout[bout.result.winner === "red" ? "blue" : "red"] : null;
+}
+function knockoutLabel(bouts: Bout[]) {
+  if (bouts.some((bout) => bout.result?.status === "error")) return "운영자 확인 필요";
+  if (bouts[7].result?.status === "complete") return "본선 종료";
+  return bouts.some((bout) => bout.result && bout.result.status !== "pending") ? "본선 진행 중" : "조별 리그 종료 · 본선 대기";
 }
 function FlightMark() {
   return <svg className="flight-mark small" viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M20 5 24 18 35 26 34 29 23 25 23 32 27 35 27 37 20 34 13 37 13 35 17 32 17 25 6 29 5 26 16 18 20 5Z" fill="currentColor" /></svg>;
@@ -101,6 +148,13 @@ export default function Home() {
   const [matchQuery, setMatchQuery] = useState("");
   const [selectedGroups, setSelectedGroups] = useState<string[] | null>(null);
   const [selectedStatuses, setSelectedStatuses] = useState<string[] | null>(null);
+  const [chosenTab, setChosenTab] = useState<Tab | null>(null);
+
+  useEffect(() => {
+    const hash = window.location.hash;
+    if (hash === "#standings" || hash === "#matches") setChosenTab("groups");
+    else if (hash === "#knockout") setChosenTab("knockout");
+  }, []);
 
   useEffect(() => {
     let disposed = false;
@@ -141,27 +195,43 @@ export default function Home() {
   const shownGroups = data?.groups.map((group) => ({ group, rows: group.standings.filter((row) => nicknameMatches(row.name, query)) }))
     .filter(({ rows }) => !query.trim() || rows.length) ?? [];
   const matchesFiltered = Boolean(matchQuery.trim() || selectedGroups !== null || selectedStatuses !== null);
+  // The knockout tab appears once the group stage is over, and opens first.
+  const bouts = useMemo(() => data && finished ? bracket(data) : null, [data, finished]);
+  const tab: Tab = bouts ? chosenTab ?? "knockout" : "groups";
+  const knockoutLive = Boolean(bouts?.some((bout) => bout.result?.status === "running"));
 
   return <div className="site-shell">
     <header className="topbar">
-      <a className="brand" href="#standings" onClick={(event) => scrollToSection(event, "standings")}><span className="brand-icon"><FlightMark /></span><h1>KAU-AI-PILOT 2026</h1></a>
+      <a className="brand" href="#top" onClick={(event) => openSection(event, "top", () => {})}><span className="brand-icon"><FlightMark /></span><h1>KAU-AI-PILOT 2026</h1></a>
       <nav aria-label="주요 메뉴">
-        <a href="#standings" onClick={(event) => scrollToSection(event, "standings")}>순위표</a>
-        <a href="#matches" onClick={(event) => scrollToSection(event, "matches")}>대진 현황</a>
+        {bouts && <a href="#knockout" onClick={(event) => openSection(event, "knockout", () => setChosenTab("knockout"))}>본선</a>}
+        <a href="#standings" onClick={(event) => openSection(event, "standings", () => setChosenTab("groups"))}>순위표</a>
+        <a href="#matches" onClick={(event) => openSection(event, "matches", () => setChosenTab("groups"))}>대진 현황</a>
         <a href="https://inmo-jang.github.io/aircombat-rl/rules.html" target="_blank" rel="noopener noreferrer">교전규칙<span className="sr-only"> (새 탭)</span></a>
       </nav>
     </header>
-    <main>
+    <main id="top" tabIndex={-1}>
       <div className="statusbar" role="status" aria-live="polite">
-        <div className="status-main"><span className={`status-dot ${connectionError || stale ? "warning" : data?.status === "running" ? "live" : "idle"}`} />
-          <strong>{!loaded ? "리더보드 연결 중" : connectionError ? "연결 재시도 중" : legacy ? "새 리그 대기" : statusLabel(data?.status)}</strong>
+        <div className="status-main"><span className={`status-dot ${connectionError || stale ? "warning" : data?.status === "running" || knockoutLive ? "live" : "idle"}`} />
+          <strong>{!loaded ? "리더보드 연결 중" : connectionError ? "연결 재시도 중" : legacy ? "새 리그 대기" : bouts ? knockoutLabel(bouts) : statusLabel(data?.status)}</strong>
         </div>
         <span className="status-updated">{data ? <>결과 갱신 {seoulTime(data.updated_at)} <span className="time-zone">KST</span></> : "30초마다 자동 갱신"}</span>
       </div>
-      {data && <p className="format-tag">{data.groups.length}개 조 풀리그 · 대진당 {data.rules.engagements_per_match}판 · 조별 상위 {data.rules.qualify_per_group}명 본선</p>}
       {connectionError && <div className="notice warning-notice" role="alert"><strong>서버에 다시 연결하고 있습니다.</strong><span>{data ? "마지막으로 받은 결과를 표시합니다." : "잠시 후 자동으로 다시 시도합니다."}</span></div>}
       {!connectionError && stale && <div className="notice warning-notice"><strong>새 결과를 기다리고 있습니다.</strong><span>3분 이상 결과가 갱신되지 않았습니다.</span></div>}
       {tiedGroups.length > 0 && <div className="notice warning-notice"><strong>{tiedGroups.map((group) => groupLabel(group.name)).join(", ")} 진출선 공동순위</strong><span>추가 경기로 본선 진출자를 결정합니다.</span></div>}
+
+      {bouts && <div className="tabs" role="tablist" aria-label="대회 단계">
+        <button type="button" role="tab" id="tab-knockout" aria-controls="panel-knockout" aria-selected={tab === "knockout"} className="tab" onClick={() => setChosenTab("knockout")}>본선 토너먼트</button>
+        <button type="button" role="tab" id="tab-groups" aria-controls="panel-groups" aria-selected={tab === "groups"} className="tab" onClick={() => setChosenTab("groups")}>조별 리그</button>
+      </div>}
+
+      {bouts && <div id="panel-knockout" role="tabpanel" aria-labelledby="tab-knockout" hidden={tab !== "knockout"}>
+        <KnockoutSection bouts={bouts} total={data!.rules.engagements_per_match} />
+      </div>}
+
+      <div id="panel-groups" role={bouts ? "tabpanel" : undefined} aria-labelledby={bouts ? "tab-groups" : undefined} hidden={tab !== "groups"}>
+      {data && <p className="format-tag">{data.groups.length}개 조 풀리그 · 대진당 {data.rules.engagements_per_match}판 · 조별 상위 {data.rules.qualify_per_group}명 본선</p>}
 
       {currentMatch && <section className="live-section" aria-label="현재 진행 대진"><MatchCard match={currentMatch} totalMatches={data!.progress.total_matches} featured /></section>}
 
@@ -190,10 +260,69 @@ export default function Home() {
         </div>
         {matches.length ? <div className="match-grid">{matches.map((match) => <MatchCard key={match.id} match={match} totalMatches={data!.progress.total_matches} />)}</div> : <div className="matches-empty"><h3>{matchesFiltered ? "조건에 맞는 대진이 없습니다" : "아직 편성된 대진이 없습니다"}</h3>{matchesFiltered && <button type="button" className="reset-filters" onClick={() => { setMatchQuery(""); setSelectedGroups(null); setSelectedStatuses(null); }}>전체 대진 보기</button>}</div>}
       </section>
+      </div>
 
     </main>
     <footer><p>30초마다 자동 갱신 · KST{lastChecked ? ` · 최근 확인 ${seoulTime(lastChecked)}` : ""}</p></footer>
   </div>;
+}
+
+function KnockoutSection({ bouts, total }: { bouts: Bout[]; total: number }) {
+  const [final, third] = [bouts[7], bouts[6]];
+  const podium: [string, Entrant | null, string][] = [
+    ["우승", winnerOf(final), "gold"], ["준우승", loserOf(final), ""], ["3위", winnerOf(third), ""], ["4위", loserOf(third), ""]];
+  const cell = (bout: Bout, join = "") => <div key={bout.id} className={`bracket-cell cell-${bout.id.toLowerCase()} ${join}`}><BoutCard bout={bout} total={total} /></div>;
+  return <section className="knockout-section" id="knockout" tabIndex={-1} aria-labelledby="knockout-title">
+    <div className="section-heading"><h2 id="knockout-title">본선 토너먼트</h2></div>
+    <p className="format-tag knockout-format">조 1위 vs 다른 조 2위 · 대진당 {total}판, 동률이면 정면 서든데스 · 8강 → 4강 → 3·4위전 → 결승</p>
+    {podium.some(([, who]) => who) && <div className="podium" aria-label="최종 순위">{podium.map(([label, who, tone]) =>
+      <div key={label} className={`podium-item ${tone}`}><span>{label}</span><strong title={who?.name}>{who?.name ?? "—"}</strong></div>)}</div>}
+    <div className="bracket-stages" aria-hidden="true"><span>8강</span><span>4강</span><span>결승 · 3·4위전</span></div>
+    <div className="bracket">
+      <h3 className="stage-label">8강</h3>
+      {bouts.slice(0, 4).map((bout) => cell(bout, "feeds"))}
+      <h3 className="stage-label">4강</h3>
+      {bouts.slice(4, 6).map((bout) => cell(bout, "joined feeds"))}
+      <h3 className="stage-label">3·4위전</h3>
+      {cell(third)}
+      <h3 className="stage-label">결승</h3>
+      {cell(final, "joined")}
+    </div>
+  </section>;
+}
+
+function BoutCard({ bout, total }: { bout: Bout; total: number }) {
+  const result = bout.result;
+  const status = result?.status ?? "pending";
+  const running = status === "running";
+  const complete = status === "complete";
+  const games = result?.engagements ?? [];
+  const extra = Math.max(0, games.length - total);
+  return <article className={`bout ${running ? "active" : ""} ${bout.id === "FINAL" ? "final-bout" : ""}`}
+    aria-label={`${bout.label} ${bout.red?.name ?? bout.hints[0]} 대 ${bout.blue?.name ?? bout.hints[1]}`}>
+    <div className="bout-top"><span className="bout-label"><strong>{bout.label}</strong><span>{bout.order}경기</span></span>
+      <span className={`match-status ${running ? "active" : status === "error" ? "error" : ""}`}>{running && <span className="status-dot live" />}{complete ? "종료" : running ? "진행 중" : status === "error" ? "확인 필요" : "대기"}</span></div>
+    {(["red", "blue"] as const).map((side, index) => {
+      const who = bout[side];
+      const won = complete && result?.winner === side;
+      const lost = complete && Boolean(result?.winner) && result?.winner !== side;
+      return <div key={side} className={`bout-row ${won ? "winner" : ""} ${lost ? "loser" : ""} ${who ? "" : "placeholder"}`}>
+        <span className={`side-mark ${side}`} />
+        <span className="bout-name" title={who?.name}>{who ? who.name : bout.hints[index]}</span>
+        {who?.seed && <span className="bout-seed">{who.seed}</span>}
+        {won && <small className="bout-win">승</small>}
+        <strong className="bout-score">{result ? (side === "red" ? result.red_wins : result.blue_wins) : "–"}</strong>
+      </div>;
+    })}
+    <ol className="bout-games" aria-label="판별 결과">{Array.from({ length: total + extra }, (_, index) => {
+      const game = games[index];
+      const sudden = index >= total;
+      const winner = game?.result === "red" ? bout.red : game?.result === "blue" ? bout.blue : null;
+      const text = `${sudden ? `서든데스 ${index - total + 1}판` : `${index + 1}판`} · ${!game ? "경기 전" : game.result === "draw" ? "무승부" : `${winner?.name ?? ""} 승`}`;
+      return <li key={index} className={`bout-game ${game?.result ?? "unplayed"} ${sudden ? "extra" : ""}`} title={text} aria-label={text}>{sudden ? `연장 ${index - total + 1}` : index + 1}</li>;
+    })}</ol>
+    {extra > 0 && <p className="bout-note">{total}판 동률 → 정면 서든데스 {extra}판</p>}
+  </article>;
 }
 
 function GroupStandings({ group, rows, finished }: { group: Group; rows: Standing[]; finished: boolean }) {

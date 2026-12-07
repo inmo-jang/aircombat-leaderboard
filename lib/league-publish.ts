@@ -35,6 +35,18 @@ const matchSchema = z.object({
   }
 });
 
+// The knockout bracket is fixed (A1–B2, C1–D2, B1–A2, D1–C2), so a result
+// only needs its slot; the page fills in who reached it.  Past the regular
+// engagements, a level match goes on with sudden-death head-on engagements.
+const knockoutMatchSchema = z.object({
+  id: z.enum(["QF1", "QF2", "QF3", "QF4", "SF1", "SF2", "THIRD", "FINAL"]),
+  status: z.enum(["pending", "running", "complete", "error"]),
+  red: id.nullable(), blue: id.nullable(),
+  red_wins: count, blue_wins: count, draws: count, played: count,
+  winner: side.nullable(),
+  engagements: z.array(engagementSchema).max(64),
+});
+
 // Whitelisting also prevents local policy paths and worker diagnostics from
 // accidentally becoming public if the runner gains extra checkpoint fields.
 export const snapshotSchema = z.object({
@@ -74,6 +86,7 @@ export const snapshotSchema = z.object({
     }),
   })).max(256),
   matches: z.array(matchSchema).max(1000),
+  knockout: z.object({ matches: z.array(knockoutMatchSchema).max(8) }).optional(),
 });
 
 export type Snapshot = z.infer<typeof snapshotSchema>;
@@ -97,6 +110,11 @@ export function consistentSnapshot(data: Snapshot): boolean {
     for (const ids of [group.qualification.qualified, group.qualification.cutoff_tied, group.qualification.provisional_top_ids]) {
       if (ids.some(id => players.get(id)?.group !== group.name)) return false;
     }
+  }
+  const knockoutIds = new Set<string>();
+  for (const match of data.knockout?.matches ?? []) {
+    if (knockoutIds.has(match.id) || [match.red, match.blue].some(id => id !== null && !players.has(id))) return false;
+    knockoutIds.add(match.id);
   }
   return data.matches.every(match => {
     const red = players.get(match.red);
