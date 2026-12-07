@@ -33,7 +33,7 @@ function nicknameMatches(name: string, query: string) {
   return name.normalize("NFC").toLocaleLowerCase().includes(query.trim().normalize("NFC").toLocaleLowerCase());
 }
 function scenarioLabel(value: string) {
-  return value.replace(/^abeam/i, "나란히").replace(/^chase/i, "추격")
+  return value.replace(/^sudden[-_ ]?death/i, "서든데스").replace(/^abeam/i, "나란히").replace(/^chase/i, "추격")
     .replace(/^head[-_ ]?on/i, "정면").replace(/\s+swapped/i, " · 위치 교환")
     .replace(/\s+x(\d+)$/i, " $1");
 }
@@ -274,7 +274,7 @@ function KnockoutSection({ bouts, total }: { bouts: Bout[]; total: number }) {
   const cell = (bout: Bout, join = "") => <div key={bout.id} className={`bracket-cell cell-${bout.id.toLowerCase()} ${join}`}><BoutCard bout={bout} total={total} /></div>;
   return <section className="knockout-section" id="knockout" tabIndex={-1} aria-labelledby="knockout-title">
     <div className="section-heading"><h2 id="knockout-title">본선 토너먼트</h2></div>
-    <p className="format-tag knockout-format">조 1위 vs 다른 조 2위 · 대진당 {total}판, 동률이면 정면 서든데스 · 8강 → 4강 → 3·4위전 → 결승</p>
+    <p className="format-tag knockout-format">조 1위 vs 다른 조 2위 · 대진당 {total}판, 동률이면 서든데스 · 8강 → 4강 → 3·4위전 → 결승 · <a href="#knockout-rules">본선 규칙</a></p>
     {podium.some(([, who]) => who) && <div className="podium" aria-label="최종 순위">{podium.map(([label, who, tone]) =>
       <div key={label} className={`podium-item ${tone}`}><span>{label}</span><strong title={who?.name}>{who?.name ?? "—"}</strong></div>)}</div>}
     <div className="bracket-stages" aria-hidden="true"><span>8강</span><span>4강</span><span>결승 · 3·4위전</span></div>
@@ -288,7 +288,30 @@ function KnockoutSection({ bouts, total }: { bouts: Bout[]; total: number }) {
       <h3 className="stage-label">결승</h3>
       {cell(final, "joined")}
     </div>
+    <article className="panel knockout-rules" id="knockout-rules" aria-labelledby="knockout-rules-title">
+      <h3 id="knockout-rules-title">본선 규칙</h3>
+      <ol>
+        <li><strong>대진</strong> 조 1위와 다른 조 2위가 만납니다: A1–B2, C1–D2, B1–A2, D1–C2. 같은 조의 1·2위는 결승에서만 다시 만날 수 있습니다.</li>
+        <li><strong>순서</strong> 8강 4경기 → 4강 2경기 → 3·4위전 → 결승. 대진표에서 위쪽 선수가 빨강입니다.</li>
+        <li><strong>경기</strong> 예선과 같은 {total}판(나란히 2판, 추격 2판, 정면 1판)과 같은 교전·도망 규칙으로 진행하고, 이긴 판이 많은 쪽이 올라갑니다.</li>
+        <li><strong>서든데스</strong> {total}판 후 이긴 판 수가 같으면 정면으로 마주 본 대형에서 한 판씩 더 합니다. 판마다 방향(±10°)과 속도(±10%)가 무작위로 조금씩 달라지고, 먼저 한 판을 이기는 쪽이 올라갑니다. 최대 3판입니다.</li>
+        <li><strong>체력 판정</strong> 서든데스 3판까지 승부가 나지 않으면, 그 경기 모든 판의 남은 체력을 합해 더 많은 쪽이 올라갑니다. 그마저 같으면 예선 성적(조 순위 → 승점 → 판 승수 차)이 좋은 쪽이 올라갑니다.</li>
+        <li><strong>도망</strong> 도망 규칙은 서든데스 판에도 이어서 적용됩니다. 경기마다 첫 번째 도망만 봐줍니다.</li>
+      </ol>
+    </article>
   </section>;
+}
+
+function decisionNote(result: KnockoutResult | undefined, total: number, extra: number) {
+  if (!result || result.status !== "complete") return extra > 0 ? `${total}판 동률 → 서든데스 진행 중` : "";
+  switch (result.decided_by) {
+    case "sudden_death": return `${total}판 동률 → 서든데스 ${extra}판째에 승부`;
+    case "health": return result.health
+      ? `서든데스까지 동률 → 남은 체력 합 ${result.health.red.toFixed(2)} : ${result.health.blue.toFixed(2)}`
+      : "서든데스까지 동률 → 남은 체력 합으로 결정";
+    case "standing": return "남은 체력 합까지 동률 → 예선 성적으로 결정";
+    default: return "";
+  }
 }
 
 function BoutCard({ bout, total }: { bout: Bout; total: number }) {
@@ -311,7 +334,7 @@ function BoutCard({ bout, total }: { bout: Bout; total: number }) {
         <span className="bout-name" title={who?.name}>{who ? who.name : bout.hints[index]}</span>
         {who?.seed && <span className="bout-seed">{who.seed}</span>}
         {won && <small className="bout-win">승</small>}
-        <strong className="bout-score">{result ? (side === "red" ? result.red_wins : result.blue_wins) : "–"}</strong>
+        <strong className="bout-score">{result && (result.played || status !== "pending") ? (side === "red" ? result.red_wins : result.blue_wins) : "–"}</strong>
       </div>;
     })}
     <ol className="bout-games" aria-label="판별 결과">{Array.from({ length: total + extra }, (_, index) => {
@@ -321,7 +344,7 @@ function BoutCard({ bout, total }: { bout: Bout; total: number }) {
       const text = `${sudden ? `서든데스 ${index - total + 1}판` : `${index + 1}판`} · ${!game ? "경기 전" : game.result === "draw" ? "무승부" : `${winner?.name ?? ""} 승`}`;
       return <li key={index} className={`bout-game ${game?.result ?? "unplayed"} ${sudden ? "extra" : ""}`} title={text} aria-label={text}>{sudden ? `연장 ${index - total + 1}` : index + 1}</li>;
     })}</ol>
-    {extra > 0 && <p className="bout-note">{total}판 동률 → 정면 서든데스 {extra}판</p>}
+    {decisionNote(result, total, extra) && <p className="bout-note">{decisionNote(result, total, extra)}</p>}
   </article>;
 }
 

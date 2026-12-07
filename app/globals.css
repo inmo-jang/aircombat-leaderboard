@@ -201,6 +201,12 @@ footer { border-top: 1px solid var(--border); padding: 20px 0 24px; color: #8195
 .bout-game.unplayed { border-style: dashed; background: #0b1522; color: #7e93aa; }
 .bout-game.extra { border-color: #6b5631; }
 .bout-note { margin-top: 6px; color: #d9c6a9; font-size: .75rem; }
+.knockout-format a { color: var(--cyan); text-decoration: underline; text-underline-offset: 3px; }
+.knockout-rules { margin-top: 28px; padding: 20px 24px; }
+.knockout-rules h3 { font-size: 1.05rem; font-weight: 650; color: #deedf5; margin-bottom: 10px; }
+.knockout-rules ol { margin: 0; padding-left: 1.2em; display: grid; gap: 8px; color: #b0bfd0; font-size: .875rem; line-height: 1.7; }
+.knockout-rules strong { color: #e4ecf6; font-weight: 600; margin-right: 6px; }
+@media(max-width:560px) { .knockout-rules { padding: 16px 17px; } }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 
 @media(min-width:1500px) {

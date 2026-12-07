@@ -44,6 +44,10 @@ const knockoutMatchSchema = z.object({
   red: id.nullable(), blue: id.nullable(),
   red_wins: count, blue_wins: count, draws: count, played: count,
   winner: side.nullable(),
+  // How it was decided: more engagement wins, a sudden-death win, the
+  // remaining-health totals, or (everything level) the group-stage record.
+  decided_by: z.enum(["engagements", "sudden_death", "health", "standing"]).nullable().optional(),
+  health: z.object({ red: score, blue: score }).nullable().optional(),
   engagements: z.array(engagementSchema).max(64),
 });
 
