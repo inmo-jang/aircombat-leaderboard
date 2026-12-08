@@ -208,6 +208,21 @@ footer { border-top: 1px solid var(--border); padding: 20px 0 24px; color: #8195
 .knockout-rules strong { color: #e4ecf6; font-weight: 600; margin-right: 6px; }
 @media(max-width:560px) { .knockout-rules { padding: 16px 17px; } }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+/* past seasons: the link between the live league and an archive, and the archive's opening clip */
+.topbar nav a.season-link { min-height: 36px; padding: 0 12px; border: 1px solid #2b545b; border-radius: 6px; background: #173239; color: var(--cyan); font-weight: 600; }
+.topbar nav a.season-link:hover { color: #fff; border-color: var(--cyan); }
+.archive-badge { display: inline-block; margin-right: 9px; padding: 0 7px; border: 1px solid #6b5631; border-radius: 4px; color: var(--amber); font-size: .75rem; font-weight: 600; letter-spacing: .04em; }
+.highlight { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.55fr); gap: 28px; align-items: center; margin-bottom: 20px; padding: 22px; border: 1px solid var(--border); border-radius: 9px; background: linear-gradient(135deg,#142033,#0f1825 60%); }
+.highlight-kicker { display: block; color: var(--amber); font-size: .8125rem; font-weight: 600; letter-spacing: .06em; }
+.highlight h2 { margin-top: 6px; font-size: 1.6rem; line-height: 1.3; }
+.highlight-text p { margin-top: 12px; color: #b4c3d4; font-size: .9375rem; line-height: 1.75; }
+.highlight-media { margin: 0; min-width: 0; }
+.highlight-media video { display: block; width: 100%; height: auto; max-height: 80vh; aspect-ratio: 1278 / 1232; object-fit: contain; border-radius: 6px; background: #05080d; }
+.highlight-media figcaption { margin-top: 8px; color: #8fa3ba; font-size: .8125rem; line-height: 1.6; }
+@media(max-width:900px) {
+  .highlight { grid-template-columns: minmax(0,1fr); gap: 16px; padding: 16px; }
+  .highlight h2 { font-size: 1.3rem; }
+}
 
 @media(min-width:1500px) {
   .site-shell { max-width: 1440px; padding: 0 60px; }
