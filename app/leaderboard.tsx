@@ -13,7 +13,7 @@ type Tab = "knockout" | "groups";
 /** A finished season kept as it ended: a fixed snapshot, and a clip to open with. */
 export type Archive = {
   year: number; source: string;
-  highlight?: { kicker: string; title: string; detail: string; video: string; poster: string; caption: string };
+  highlight?: { kicker: string; title: string; detail: string; note: string; video: string; poster: string };
 };
 const CIRCLED = ["①", "②", "③", "④"];
 const matchStatusOptions = [
@@ -279,7 +279,7 @@ export function Leaderboard({ archive }: { archive?: Archive }) {
 }
 
 /** The clip an archived season opens with, and what it shows. */
-function Highlight({ kicker, title, detail, video, poster, caption }: NonNullable<Archive["highlight"]>) {
+function Highlight({ kicker, title, detail, note, video, poster }: NonNullable<Archive["highlight"]>) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     // a looping clip is motion: leave it still for readers who asked for less
@@ -290,11 +290,11 @@ function Highlight({ kicker, title, detail, video, poster, caption }: NonNullabl
       <span className="highlight-kicker">{kicker}</span>
       <h2 id="highlight-title">{title}</h2>
       <p>{detail}</p>
+      <small className="highlight-note">{note}</small>
     </div>
-    <figure className="highlight-media">
-      <video ref={ref} src={video} poster={poster} autoPlay muted loop playsInline controls preload="metadata" aria-describedby="highlight-caption" />
-      <figcaption id="highlight-caption">{caption}</figcaption>
-    </figure>
+    <div className="highlight-media">
+      <video ref={ref} src={video} poster={poster} autoPlay muted loop playsInline controls preload="metadata" aria-label={note} />
+    </div>
   </section>;
 }
 
